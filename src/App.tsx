@@ -1,10 +1,11 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Suspense, useEffect, useRef, useState, type RefObject } from 'react'
 import * as THREE from 'three'
-import type { Group, Mesh, MeshBasicMaterial, OrthographicCamera } from 'three'
+import type { Group, Mesh, MeshBasicMaterial, PerspectiveCamera } from 'three'
 import { DrivingCar } from './components/DrivingCar'
 import { FinishLine } from './components/FinishLine'
 import { Road } from './components/Road'
+import { LobbyWait } from './components/LobbyWait'
 import { TikTokHud } from './components/TikTokHud'
 import { WinnerStage } from './components/WinnerStage'
 import { useRaceLink } from './hooks/useRaceLink'
@@ -15,7 +16,6 @@ import {
   LANE_WIDTH,
   laneX,
   RACE_MS,
-  ROAD_VIEW_PADDING,
   ROAD_WIDTH,
   SCROLL_SPEED,
 } from './constants/road'
@@ -26,11 +26,38 @@ const HOLD_NDC_Y = 0.12
 const TOP_NDC_Y = 0.72
 const SPEED_STEP = 10
 
-const VIEW_WIDTH = ROAD_WIDTH + ROAD_VIEW_PADDING * 2
+/** Высокая камера: сверху, с лёгким наклоном вдоль трассы. */
+const CAM_HEIGHT = 58
+const CAM_Z = -12
+const LOOK_Z = 14
+const CAM_FOV = 32
+const ROAD_FIT = 0.9
+const ROAD_EDGE = ROAD_WIDTH / 2 + 2
 
-function laneScreenPercent(lane: number) {
-  // Камера смотрит вдоль +Z, её «вправо» — это −X мира.
-  return ((VIEW_WIDTH / 2 - laneX(lane)) / VIEW_WIDTH) * 100
+const fitPoint = new THREE.Vector3()
+
+function fitRoadFov(cam: PerspectiveCamera, aspect: number) {
+  cam.aspect = aspect
+  let fov = CAM_FOV
+  for (let i = 0; i < 8; i++) {
+    cam.fov = fov
+    cam.updateProjectionMatrix()
+    cam.updateMatrixWorld()
+    const finish = groundAt(cam, FINISH_NDC_Y)
+    const hold = groundAt(cam, HOLD_NDC_Y)
+    fitPoint.set(-ROAD_EDGE, 1.2, finish.z).project(cam)
+    const finishLeft = Math.abs(fitPoint.x)
+    fitPoint.set(ROAD_EDGE, 1.2, finish.z).project(cam)
+    const finishRight = Math.abs(fitPoint.x)
+    fitPoint.set(-ROAD_EDGE, 1.2, hold.z).project(cam)
+    const holdLeft = Math.abs(fitPoint.x)
+    fitPoint.set(ROAD_EDGE, 1.2, hold.z).project(cam)
+    const holdRight = Math.abs(fitPoint.x)
+    const half = Math.max(finishLeft, finishRight, holdLeft, holdRight)
+    if (half < 0.001) break
+    fov = Math.min(72, Math.max(16, fov * (half / ROAD_FIT)))
+  }
+  cam.fov = fov
 }
 
 const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
@@ -90,12 +117,14 @@ function Race({
   startedAt,
   speedsRef,
   badgesRef,
+  controlsRef,
   onDone,
 }: {
   phaseRef: RefObject<Phase>
   startedAt: RefObject<number>
   speedsRef: RefObject<number[]>
   badgesRef: RefObject<Array<HTMLSpanElement | null>>
+  controlsRef: RefObject<Array<HTMLDivElement | null>>
   onDone: (lanes: number[]) => void
 }) {
   const carRefs = useRef<Array<Group | null>>([])
@@ -120,14 +149,20 @@ function Race({
   const { camera, size } = useThree()
 
   useFrame((_, delta) => {
-    const cam = camera as OrthographicCamera
+    const cam = camera as PerspectiveCamera
     const step = Math.min(delta, 0.05)
     shake.current = Math.max(0, shake.current - step * 2.5)
     shakeClock.current += step
-    cam.position.set(Math.sin(shakeClock.current * 58) * shake.current * 0.32, 32, -6)
+    cam.position.set(
+      Math.sin(shakeClock.current * 58) * shake.current * 0.32,
+      CAM_HEIGHT,
+      CAM_Z,
+    )
     cam.up.set(0, 1, 0)
-    cam.lookAt(0, 0, 16)
-    cam.zoom = size.width / (ROAD_WIDTH + ROAD_VIEW_PADDING * 2)
+    cam.lookAt(0, 0, LOOK_Z)
+    cam.near = 0.1
+    cam.far = 400
+    fitRoadFov(cam, size.width / Math.max(1, size.height))
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
 
@@ -312,6 +347,13 @@ function Race({
         }
       }
     })
+    controlsRef.current.forEach((control, lane) => {
+      if (!control) return
+      badgePoint.set(laneX(lane), 0.2, top.z)
+      badgePoint.project(cam)
+      const x = (badgePoint.x * 0.5 + 0.5) * width
+      control.style.left = `${x}px`
+    })
   })
 
   return (
@@ -391,12 +433,14 @@ function Scene({
   startedAt,
   speedsRef,
   badgesRef,
+  controlsRef,
   onDone,
 }: {
   phaseRef: RefObject<Phase>
   startedAt: RefObject<number>
   speedsRef: RefObject<number[]>
   badgesRef: RefObject<Array<HTMLSpanElement | null>>
+  controlsRef: RefObject<Array<HTMLDivElement | null>>
   onDone: (lanes: number[]) => void
 }) {
   return (
@@ -415,6 +459,7 @@ function Scene({
         startedAt={startedAt}
         speedsRef={speedsRef}
         badgesRef={badgesRef}
+        controlsRef={controlsRef}
         onDone={onDone}
       />
     </>
@@ -501,17 +546,25 @@ function App() {
   const [speeds, setSpeeds] = useState(() =>
     Array.from({ length: LANE_COUNT }, () => SCROLL_SPEED),
   )
+  const [round, setRound] = useState(0)
   const phaseRef = useRef<Phase>('idle')
   const startedAt = useRef(0)
   const speedsRef = useRef(speeds)
   const badgesRef = useRef<Array<HTMLSpanElement | null>>([])
+  const controlsRef = useRef<Array<HTMLDivElement | null>>([])
   const countdownAt = useRef(0)
   const startAudio = useRef<HTMLAudioElement | null>(null)
   const boostAudio = useRef<HTMLAudioElement[]>([])
   const brakeAudio = useRef<HTMLAudioElement[]>([])
+  const startedId = useRef(0)
   const raceLink = useRaceLink()
+  const linkRef = useRef(raceLink)
   phaseRef.current = phase
   speedsRef.current = speeds
+
+  useEffect(() => {
+    linkRef.current = raceLink
+  }, [raceLink])
 
   useEffect(() => {
     const audio = new Audio(START_SOUND)
@@ -556,6 +609,7 @@ function App() {
       startedAt.current = performance.now() - (elapsed - raceAt)
       setCount(null)
       setPhase('run')
+      linkRef.current.sendRacing()
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
@@ -575,7 +629,7 @@ function App() {
 
   useEffect(() => {
     const boost = raceLink.lastBoost
-    if (!boost || phaseRef.current === 'done') return
+    if (!boost || phaseRef.current !== 'run') return
     const clip = boostAudio.current[boost.lane]
     if (clip) {
       clip.currentTime = 0
@@ -602,22 +656,51 @@ function App() {
     setPhase('countdown')
   }
 
+  function resetRace() {
+    const next = Array.from({ length: LANE_COUNT }, () => SCROLL_SPEED)
+    speedsRef.current = next
+    setSpeeds(next)
+    setWinners([])
+    setCount(null)
+    setPhase('idle')
+    setRound((current) => current + 1)
+  }
+
+  useEffect(() => {
+    if (!raceLink.startId || startedId.current === raceLink.startId) return
+    startedId.current = raceLink.startId
+    beginCountdown()
+  }, [raceLink.startId])
+
+  useEffect(() => {
+    if (raceLink.lobby.phase !== 'waiting') return
+    if (phaseRef.current === 'idle') return
+    resetRace()
+  }, [raceLink.lobby.phase])
+
   return (
     <div className="relative h-full w-full overflow-hidden bg-slate-800">
       <Canvas
         className="h-full w-full touch-none"
         shadows
-        orthographic
-        camera={{ position: [0, 32, -6], zoom: 12, near: 0.1, far: 400 }}
+        camera={{
+          position: [0, CAM_HEIGHT, CAM_Z],
+          fov: 32,
+          near: 0.1,
+          far: 400,
+        }}
       >
         <Scene
+          key={round}
           phaseRef={phaseRef}
           startedAt={startedAt}
           speedsRef={speedsRef}
           badgesRef={badgesRef}
+          controlsRef={controlsRef}
           onDone={(lanes) => {
             setWinners(lanes)
             setPhase('done')
+            linkRef.current.sendFinished()
           }}
         />
       </Canvas>
@@ -635,12 +718,16 @@ function App() {
           </span>
         ))}
       </div>
+      {import.meta.env.DEV_MODE === 'true' && (
       <div className="pointer-events-none absolute inset-x-0 top-3 z-10 h-28">
         {speeds.map((speed, lane) => (
           <div
             key={lane}
+            ref={(el) => {
+              controlsRef.current[lane] = el
+            }}
             className="pointer-events-auto absolute flex -translate-x-1/2 flex-col items-center gap-1"
-            style={{ left: `${laneScreenPercent(lane)}%` }}
+            style={{ left: `${((LANE_COUNT - 1 - lane + 0.5) / LANE_COUNT) * 100}%` }}
           >
             <button
               type="button"
@@ -664,6 +751,7 @@ function App() {
           </div>
         ))}
       </div>
+      )}
       {phase === 'done' && winners.length > 0 && winners.length < LANE_COUNT && (
         <Canvas
           className="pointer-events-none absolute inset-0 z-[15] h-full w-full"
@@ -689,11 +777,12 @@ function App() {
           </p>
         </div>
       )}
-      {phase === 'idle' && (
+      {phase === 'idle' && <LobbyWait lobby={raceLink.lobby} />}
+      {import.meta.env.DEV_MODE === 'true' && phase === 'idle' && (
         <button
           type="button"
-          onClick={beginCountdown}
-          className="absolute top-1/2 left-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white px-12 py-4 text-2xl font-semibold text-slate-900 shadow-xl"
+          onClick={() => linkRef.current.sendDevStart()}
+          className="absolute top-[68%] left-1/2 z-20 -translate-x-1/2 rounded-full bg-white px-10 py-3 text-xl font-semibold text-slate-900 shadow-xl"
         >
           Старт
         </button>

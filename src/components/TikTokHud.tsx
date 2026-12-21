@@ -36,7 +36,8 @@ export function TikTokHud({
           {tiktok.username ? ` · @${tiktok.username}` : ''}
         </div>
         <p className="mt-1 text-[11px] font-medium text-white/90">
-          В чате напишите 1–7, чтобы выбрать полосу. Лайки и подарки ускоряют её.
+          В чате напишите 1–7, чтобы выбрать полосу. Поменять её уже нельзя.
+          Лайки и подарки ускоряют выбранную полосу.
         </p>
         {tiktok.error && socketState === 'open' ? (
           <p className="mt-1 text-[11px] text-amber-100">{tiktok.error}</p>

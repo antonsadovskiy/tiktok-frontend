@@ -99,6 +99,15 @@ body,
   animation: place-pop 0.38s cubic-bezier(0.2, 1.45, 0.3, 1);
 }
 
+.lobby-wait-num {
+  margin: 0;
+  font-size: clamp(4.5rem, 18vw, 7rem);
+  font-weight: 900;
+  line-height: 0.9;
+  color: white;
+  text-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
 .countdown-num {
   margin: 0;
   font-size: clamp(7rem, 28vw, 11rem);
@@ -163,7 +172,8 @@ body,
   .winner-name,
   .winner-confetti,
   .place-pop,
-  .countdown-num {
+  .countdown-num,
+  .lobby-wait-num {
     animation: none;
   }
 }

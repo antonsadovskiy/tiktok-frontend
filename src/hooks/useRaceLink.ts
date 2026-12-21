@@ -23,6 +23,15 @@ export type RaceBoost = {
   giftName?: string
 }
 
+export type RacePhase = 'waiting' | 'starting' | 'racing' | 'results'
+
+export type RaceLobby = {
+  phase: RacePhase
+  players: number
+  waitUntil: number | null
+  minPlayers: number
+}
+
 type RaceMessage =
   | { type: 'status'; tiktok: TikTokStatus }
   | { type: 'join'; lane: number; user: string }
@@ -34,12 +43,21 @@ type RaceMessage =
       user: string
       giftName?: string
     }
+  | ({ type: 'lobby' } & RaceLobby)
+  | { type: 'start' }
 
 const IDLE_STATUS: TikTokStatus = {
   state: 'idle',
   username: '',
   roomId: '',
   error: '',
+}
+
+const IDLE_LOBBY: RaceLobby = {
+  phase: 'waiting',
+  players: 0,
+  waitUntil: null,
+  minPlayers: 2,
 }
 
 function raceSocketUrl() {
@@ -54,7 +72,16 @@ export function useRaceLink() {
   const [tiktok, setTiktok] = useState<TikTokStatus>(IDLE_STATUS)
   const [feed, setFeed] = useState<string[]>([])
   const [lastBoost, setLastBoost] = useState<RaceBoost | null>(null)
+  const [lobby, setLobby] = useState<RaceLobby>(IDLE_LOBBY)
+  const [startId, setStartId] = useState(0)
   const boostId = useRef(0)
+  const socketRef = useRef<WebSocket | null>(null)
+
+  const send = (type: 'racing' | 'finished' | 'dev-start') => {
+    const socket = socketRef.current
+    if (!socket || socket.readyState !== WebSocket.OPEN) return
+    socket.send(JSON.stringify({ type }))
+  }
 
   useEffect(() => {
     let closed = false
@@ -70,6 +97,7 @@ export function useRaceLink() {
       if (closed) return
       setSocketState('connecting')
       socket = new WebSocket(raceSocketUrl())
+      socketRef.current = socket
       socket.onopen = () => {
         retry = 0
         setSocketState('open')
@@ -83,6 +111,22 @@ export function useRaceLink() {
         }
         if (message.type === 'status') {
           setTiktok(message.tiktok)
+          return
+        }
+        if (message.type === 'lobby') {
+          setLobby({
+            phase: message.phase,
+            players: message.players,
+            waitUntil: message.waitUntil,
+            minPlayers: message.minPlayers,
+          })
+          if (message.phase === 'waiting' && message.players === 0) {
+            setFeed([])
+          }
+          return
+        }
+        if (message.type === 'start') {
+          setStartId((current) => current + 1)
           return
         }
         if (message.type === 'join') {
@@ -99,6 +143,7 @@ export function useRaceLink() {
         }
       }
       socket.onclose = () => {
+        if (socketRef.current === socket) socketRef.current = null
         if (closed) return
         setSocketState('closed')
         retry += 1
@@ -114,5 +159,15 @@ export function useRaceLink() {
     }
   }, [])
 
-  return { socketState, tiktok, feed, lastBoost }
+  return {
+    socketState,
+    tiktok,
+    feed,
+    lastBoost,
+    lobby,
+    startId,
+    sendRacing: () => send('racing'),
+    sendFinished: () => send('finished'),
+    sendDevStart: () => send('dev-start'),
+  }
 }
