@@ -42,7 +42,7 @@ export function LobbyWait({ lobby }: { lobby: RaceLobby }) {
           </p>
         ) : (
           <p className="mt-3 text-lg font-semibold text-white">
-            Напишите 1–7 в чат
+            Напишите 1–7 в чат или выберите полосу на экране
           </p>
         )}
         <p className="mt-2 text-sm font-medium text-white/85">

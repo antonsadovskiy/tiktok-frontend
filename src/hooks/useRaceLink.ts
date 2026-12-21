@@ -30,6 +30,7 @@ export type RaceLobby = {
   players: number
   waitUntil: number | null
   minPlayers: number
+  hostLane: number | null
 }
 
 type RaceMessage =
@@ -58,9 +59,16 @@ const IDLE_LOBBY: RaceLobby = {
   players: 0,
   waitUntil: null,
   minPlayers: 2,
+  hostLane: null,
 }
 
 function raceSocketUrl() {
+  const backend = import.meta.env.VITE_BACKEND_URL?.trim()
+  if (backend) {
+    const url = new URL(backend)
+    const protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+    return `${protocol}//${url.host}/race`
+  }
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
   return `${protocol}//${window.location.host}/race`
 }
@@ -77,10 +85,13 @@ export function useRaceLink() {
   const boostId = useRef(0)
   const socketRef = useRef<WebSocket | null>(null)
 
-  const send = (type: 'racing' | 'finished' | 'dev-start') => {
+  const send = (
+    type: 'racing' | 'finished' | 'dev-start' | 'host-join',
+    extra?: { lane: number },
+  ) => {
     const socket = socketRef.current
     if (!socket || socket.readyState !== WebSocket.OPEN) return
-    socket.send(JSON.stringify({ type }))
+    socket.send(JSON.stringify({ type, ...extra }))
   }
 
   useEffect(() => {
@@ -119,6 +130,7 @@ export function useRaceLink() {
             players: message.players,
             waitUntil: message.waitUntil,
             minPlayers: message.minPlayers,
+            hostLane: message.hostLane ?? null,
           })
           if (message.phase === 'waiting' && message.players === 0) {
             setFeed([])
@@ -169,5 +181,6 @@ export function useRaceLink() {
     sendRacing: () => send('racing'),
     sendFinished: () => send('finished'),
     sendDevStart: () => send('dev-start'),
+    sendHostJoin: (lane: number) => send('host-join', { lane }),
   }
 }

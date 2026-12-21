@@ -5,6 +5,7 @@ import type { Group, Mesh, MeshBasicMaterial, PerspectiveCamera } from 'three'
 import { DrivingCar } from './components/DrivingCar'
 import { FinishLine } from './components/FinishLine'
 import { Road } from './components/Road'
+import { HostLanePick } from './components/HostLanePick'
 import { LobbyWait } from './components/LobbyWait'
 import { TikTokHud } from './components/TikTokHud'
 import { WinnerStage } from './components/WinnerStage'
@@ -787,11 +788,19 @@ function App() {
           Старт
         </button>
       )}
-      <TikTokHud
-        socketState={raceLink.socketState}
-        tiktok={raceLink.tiktok}
-        feed={raceLink.feed}
-      />
+      <div className="absolute inset-x-0 bottom-16 z-20 flex flex-col items-center gap-2">
+        {phase === 'idle' && raceLink.lobby.phase === 'waiting' && (
+          <HostLanePick
+            hostLane={raceLink.lobby.hostLane}
+            onPick={(lane) => linkRef.current.sendHostJoin(lane)}
+          />
+        )}
+        <TikTokHud
+          socketState={raceLink.socketState}
+          tiktok={raceLink.tiktok}
+          feed={raceLink.feed}
+        />
+      </div>
     </div>
   )
 }

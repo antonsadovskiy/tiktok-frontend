@@ -24,7 +24,7 @@ export function TikTokHud({
       : STATE_LABEL[tiktok.state]
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-16 z-10 flex flex-col items-center gap-2 px-3">
+    <div className="pointer-events-none flex flex-col items-center gap-2 px-3">
       <div className="rounded-2xl bg-black/70 px-4 py-2 text-center shadow">
         <div className="text-xs font-semibold text-white">
           <span
@@ -36,8 +36,9 @@ export function TikTokHud({
           {tiktok.username ? ` · @${tiktok.username}` : ''}
         </div>
         <p className="mt-1 text-[11px] font-medium text-white/90">
-          В чате напишите 1–7, чтобы выбрать полосу. Поменять её уже нельзя.
-          Лайки и подарки ускоряют выбранную полосу.
+          В чате напишите 1–7, чтобы выбрать полосу. Автор стрима выбирает
+          полосу кнопками на экране. Поменять выбор уже нельзя. Лайки и подарки
+          ускоряют выбранную полосу.
         </p>
         {tiktok.error && socketState === 'open' ? (
           <p className="mt-1 text-[11px] text-amber-100">{tiktok.error}</p>
