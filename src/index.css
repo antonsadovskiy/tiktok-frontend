@@ -91,13 +91,6 @@ body,
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
 }
 
-.place-badge[data-place='1'] {
-  background: linear-gradient(180deg, #fff6d0, #f6c945);
-}
-
-.place-pop {
-  animation: place-pop 0.38s cubic-bezier(0.2, 1.45, 0.3, 1);
-}
 
 .lobby-wait-num {
   margin: 0;
@@ -151,12 +144,6 @@ body,
   100% { transform: translate3d(var(--drift), 115vh, 0) rotate(520deg); opacity: 0; }
 }
 
-@keyframes place-pop {
-  0% { transform: scale(1); }
-  40% { transform: scale(1.4) translateY(-6px); }
-  100% { transform: scale(1); }
-}
-
 @keyframes countdown-pop {
   0% { opacity: 0; transform: scale(0.35); }
   22% { opacity: 1; transform: scale(1.12); }
@@ -171,7 +158,6 @@ body,
   .winner-kicker,
   .winner-name,
   .winner-confetti,
-  .place-pop,
   .countdown-num,
   .lobby-wait-num {
     animation: none;

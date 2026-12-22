@@ -67,7 +67,7 @@ const farPoint = new THREE.Vector3()
 const ray = new THREE.Ray()
 const fitBox = new THREE.Box3()
 const badgePoint = new THREE.Vector3()
-/** Ближе этого зазора машины делят одно место и не мигают номерами. */
+/** Ближе этого зазора машины считаются идущими вровень. */
 const PLACE_TIE = 0.08
 /** Совпадает с /sounds/start.mp3: гудки на 0, 1 и 2 с, старт гонки на 3 с. */
 const COUNTDOWN_STEP_MS = 1000
@@ -102,17 +102,6 @@ function groundAt(camera: THREE.Camera, ndcY: number) {
 
 type Phase = 'idle' | 'countdown' | 'run' | 'done'
 
-function updatePlaces(distances: number[], places: number[]) {
-  const order = distances
-    .map((value, lane) => ({ lane, value }))
-    .sort((a, b) => b.value - a.value)
-  let rank = 1
-  order.forEach((item, index) => {
-    if (index > 0 && order[index - 1].value - item.value > PLACE_TIE) rank += 1
-    places[item.lane] = rank
-  })
-}
-
 function Race({
   phaseRef,
   startedAt,
@@ -136,7 +125,6 @@ function Race({
   const scroll = useRef(0)
   /** Пройденный путь каждой машины. Впереди та, у кого он больше. */
   const distance = useRef<number[]>(Array.from({ length: LANE_COUNT }, () => 0))
-  const places = useRef<number[]>(Array.from({ length: LANE_COUNT }, () => 1))
   const prevDistance = useRef<number[]>(Array.from({ length: LANE_COUNT }, () => 0))
   const overtake = useRef(Array.from({ length: 3 }, () => ({ life: 0, x: 0, z: 0 })))
   const overtakeMeshes = useRef<Array<Mesh | null>>([])
@@ -319,7 +307,6 @@ function Race({
     cam.position.x = Math.sin(shakeClock.current * 58) * shake.current * 0.32
     cam.updateMatrixWorld()
 
-    updatePlaces(distance.current, places.current)
     const width = size.width
     const height = size.height
     carRefs.current.forEach((car, lane) => {
@@ -336,16 +323,10 @@ function Race({
       )
       anchorEl.style.visibility = 'visible'
       anchorEl.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`
-      const next = String(places.current[lane])
+      const next = String(lane + 1)
       if (badge.dataset.place !== next) {
-        const hadPlace = Boolean(badge.dataset.place)
         badge.dataset.place = next
         badge.textContent = next
-        if (hadPlace) {
-          badge.classList.remove('place-pop')
-          void badge.offsetWidth
-          badge.classList.add('place-pop')
-        }
       }
     })
     controlsRef.current.forEach((control, lane) => {
@@ -789,12 +770,13 @@ function App() {
         </button>
       )}
       <div className="absolute inset-x-0 bottom-16 z-20 flex flex-col items-center gap-2">
-        {phase === 'idle' && raceLink.lobby.phase === 'waiting' && (
-          <HostLanePick
-            hostLane={raceLink.lobby.hostLane}
-            onPick={(lane) => linkRef.current.sendHostJoin(lane)}
-          />
-        )}
+        {phase === 'idle' &&
+          raceLink.lobby.phase === 'waiting' &&
+          raceLink.lobby.hostLane === null && (
+            <HostLanePick
+              onPick={(lane) => linkRef.current.sendHostJoin(lane)}
+            />
+          )}
         <TikTokHud
           socketState={raceLink.socketState}
           tiktok={raceLink.tiktok}

@@ -29,7 +29,6 @@ export type RaceLobby = {
   phase: RacePhase
   players: number
   waitUntil: number | null
-  minPlayers: number
   hostLane: number | null
 }
 
@@ -58,7 +57,6 @@ const IDLE_LOBBY: RaceLobby = {
   phase: 'waiting',
   players: 0,
   waitUntil: null,
-  minPlayers: 2,
   hostLane: null,
 }
 
@@ -129,7 +127,6 @@ export function useRaceLink() {
             phase: message.phase,
             players: message.players,
             waitUntil: message.waitUntil,
-            minPlayers: message.minPlayers,
             hostLane: message.hostLane ?? null,
           })
           if (message.phase === 'waiting' && message.players === 0) {

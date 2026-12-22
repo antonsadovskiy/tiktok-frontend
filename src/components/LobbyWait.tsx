@@ -18,13 +18,7 @@ export function LobbyWait({ lobby }: { lobby: RaceLobby }) {
   }, [lobby.waitUntil])
 
   const left = secondsLeft(lobby.waitUntil, now)
-  const needMore = lobby.players < lobby.minPlayers
-  const title =
-    lobby.players === 0
-      ? 'Ждём выбор полос'
-      : needMore
-        ? 'Нужен ещё хотя бы один игрок'
-        : 'Гонка скоро начнётся'
+  const title = left !== null ? 'Гонка скоро начнётся' : 'Ждём розу'
 
   return (
     <div
@@ -42,11 +36,11 @@ export function LobbyWait({ lobby }: { lobby: RaceLobby }) {
           </p>
         ) : (
           <p className="mt-3 text-lg font-semibold text-white">
-            Напишите 1–7 в чат или выберите полосу на экране
+            Подарите розу, чтобы запустить отсчёт
           </p>
         )}
         <p className="mt-2 text-sm font-medium text-white/85">
-          Игроков: {lobby.players} · для старта нужно {lobby.minPlayers}
+          Игроков: {lobby.players}
         </p>
       </div>
     </div>
